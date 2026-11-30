@@ -32,6 +32,8 @@ export async function updateDoc(docId: string, previewDoc: PartialJurisprudencia
             doc[key] = value;
         else if (isJurisprudenciaDocumentStateKey(key) && typeof value === "string" && JurisprudenciaDocumentStateValues.includes(value))
             doc[key] = value;
+        else if (key === "manual" && typeof value === "boolean")
+            (doc as any).manual = value;
 
     }
 
@@ -96,6 +98,7 @@ export const createDoc = (newdoc: PartialJurisprudenciaDocument) => getElasticSe
     }
     if ((newdoc as any).hasImages) (doc as any).hasImages = (newdoc as any).hasImages;
     if ((newdoc as any).imageHashes) (doc as any).imageHashes = (newdoc as any).imageHashes;
+    (doc as any).manual = typeof (newdoc as any).manual === "boolean" ? (newdoc as any).manual : (doc.Fonte === "STJ (Manual)");
     doc.HASH = calculateHASH(doc);
     doc.UUID = calculateUUID(doc.HASH)
     doc.STATE = doc.STATE || "preparação"

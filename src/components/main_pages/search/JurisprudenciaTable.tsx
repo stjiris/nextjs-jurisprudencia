@@ -485,7 +485,14 @@ function TableRow({ row, keys, index }: { row: RowData; keys: any; index: number
                 <td title={row.descritores}>{truncate(row.descritores, MAX_DESCRITORES_LEN)}</td>
             )}
             {keys?.STATE?.active && (
-                <td className="text-center">{row.estado ? <BadgeFromState state={row.estado as any} /> : ""}</td>
+                <td className="text-center text-nowrap">
+                    {row.estado ? <BadgeFromState state={row.estado as any} /> : ""}
+                    {((row.hit._source as any)?.manual || row.hit._source?.Fonte === "STJ (Manual)") ? (
+                        <span className="badge bg-warning text-dark ms-1" title="Acórdão inserido manualmente na aplicação">
+                            Manual
+                        </span>
+                    ) : null}
+                </td>
             )}
         </tr>
     );

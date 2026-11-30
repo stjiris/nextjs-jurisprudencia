@@ -131,8 +131,8 @@ function CleanDraftsTrigger() {
 
     const trigger = async (mode: "published_only" | "all") => {
         const confirmMsg = mode === "all"
-            ? "Tem a certeza que quer limpar TODOS os acórdãos em 'importação' e 'preparação'?"
-            : "Limpar apenas os acórdãos em 'importação' e 'preparação' que já se encontram publicados?";
+            ? "Tem a certeza que quer limpar TODOS os acórdãos fantasma em 'importação' e 'preparação'?"
+            : "Limpar apenas os acórdãos fantasma em 'importação' e 'preparação' que já se encontram publicados?";
         if (!confirm(confirmMsg)) return;
 
         setRunning(true);
@@ -147,7 +147,7 @@ function CleanDraftsTrigger() {
             if (!data.ok) {
                 setResult({ variant: "danger", text: data.message || `Erro ${res.status}` });
             } else {
-                setResult({ variant: "success", text: data.message || `${data.cleaned} acórdãos limpos.` });
+                setResult({ variant: "success", text: data.message || `${data.cleaned} acórdão(s) fantasma limpo(s).` });
             }
         } catch (err: any) {
             setResult({ variant: "danger", text: err?.message || "Falha de rede." });
@@ -158,11 +158,11 @@ function CleanDraftsTrigger() {
 
     return <div className="card m-1">
         <div className="card-body">
-            <div className="card-title fw-bold">Limpeza de Rascunhos e Duplicados</div>
+            <div className="card-title fw-bold">Limpeza de Acórdãos Fantasma e Duplicados</div>
             <p className="text-muted small">
-                Limpar acórdãos pendentes em &apos;importação&apos; ou &apos;preparação&apos; que já se encontram publicados noutras plataformas (ou limpar todos para permitir sincronização limpa).
+                Limpar acórdãos fantasma pendentes em &apos;importação&apos; ou &apos;preparação&apos; que já se encontram publicados noutras plataformas (ou limpar toda a lista de acórdãos fantasma para permitir sincronização limpa).
             </p>
-            <div className="d-flex gap-2">
+            <div className="d-flex gap-2 flex-wrap">
                 <button
                     type="button"
                     className="btn btn-outline-warning btn-sm"
@@ -170,7 +170,7 @@ function CleanDraftsTrigger() {
                     onClick={() => trigger("published_only")}
                 >
                     <i className="bi bi-eraser me-1"></i>
-                    {running ? "A processar..." : "Limpar Apenas Já Publicados"}
+                    {running ? "A processar..." : "Limpar Acórdãos Fantasma (Já Publicados)"}
                 </button>
                 <button
                     type="button"
@@ -179,7 +179,7 @@ function CleanDraftsTrigger() {
                     onClick={() => trigger("all")}
                 >
                     <i className="bi bi-trash me-1"></i>
-                    {running ? "A processar..." : "Limpar Todas as Listas"}
+                    {running ? "A processar..." : "Limpar Lista de Acórdãos Fantasma (Todos)"}
                 </button>
             </div>
             {result && (

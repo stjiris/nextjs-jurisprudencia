@@ -61,6 +61,7 @@ function Create() {
     const [docState, setDocState] = useState<PartialJurisprudenciaDocument>({ STATE: "importação" });
     const [formKey, setFormKey] = useState(0);
     const [importSummary, setImportSummary] = useState<ParsedDocumentResult["summary"] | null>(null);
+    const [isManual, setIsManual] = useState(true);
 
     const keyMap = Object.fromEntries(keys.keys.map(k => [k.key, k]));
     const activePairs = TEXT_PAIRS.filter(([left]) => keyMap[left]?.editorEnabled);
@@ -72,6 +73,7 @@ function Create() {
         setDocState(result.parsedDoc);
         setUpdateObject(result.parsedDoc);
         setImportSummary(result.summary);
+        setIsManual(false);
         setFormKey(k => k + 1);
     };
 
@@ -135,7 +137,7 @@ function Create() {
                                 </div>
                             )}
 
-                            <CreateDocument docState={docState} />
+                            <CreateDocument docState={docState} isManual={isManual} setIsManual={setIsManual} />
 
                             <div key={formKey}>
                                 {keys.keys.map((key, i) => {
@@ -311,7 +313,15 @@ function CreateKey({ accessKey, doc }: { accessKey: JurisprudenciaKey, doc: Part
     return <>Unreachable</>;
 }
 
-function CreateDocument({ docState }: { docState: PartialJurisprudenciaDocument }) {
+function CreateDocument({
+    docState,
+    isManual,
+    setIsManual
+}: {
+    docState: PartialJurisprudenciaDocument;
+    isManual: boolean;
+    setIsManual: (v: boolean) => void;
+}) {
     const keys = useKeysFromContext().records;
     const [updateObject] = useContext(UpdateContext);
     const router = useRouter();
@@ -323,6 +333,7 @@ function CreateDocument({ docState }: { docState: PartialJurisprudenciaDocument 
             const payload = {
                 ...docState,
                 ...updateObject,
+                manual: isManual,
             };
 
             const res = await fetch(`${router.basePath}/api/doc`, {
@@ -348,9 +359,26 @@ function CreateDocument({ docState }: { docState: PartialJurisprudenciaDocument 
     return (
         <div className="alert alert-info mb-3">
             <div className="d-flex align-items-center">
-                <h5 className="mb-0 flex-shrink-1">
-                    Documento <code>(novo)</code>
+                <h5 className="mb-0 flex-shrink-1 d-flex align-items-center gap-2">
+                    <span>Documento <code>(novo)</code></span>
+                    {isManual && (
+                        <span className="badge bg-warning text-dark" title="Este acórdão será marcado com a flag manual">
+                            <i className="bi bi-pencil-fill me-1"></i>Manual
+                        </span>
+                    )}
                 </h5>
+                <div className="form-check form-switch ms-3 mb-0">
+                    <input
+                        className="form-check-input"
+                        type="checkbox"
+                        id="manualFlagSwitch"
+                        checked={isManual}
+                        onChange={(e) => setIsManual(e.target.checked)}
+                    />
+                    <label className="form-check-label small" htmlFor="manualFlagSwitch">
+                        Criado à mão (flag <code>manual</code>)
+                    </label>
+                </div>
                 <div className="flex-grow-1"></div>
                 <div className="btn-group">
                     <button

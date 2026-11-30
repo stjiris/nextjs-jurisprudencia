@@ -121,11 +121,11 @@ export default LoggerApi(async function limparRascunhosHandler(
             ok: true,
             cleaned,
             totalFound: hits.length,
-            message: `${cleaned} acórdão(s) em [${states.join(", ")}] foram limpos com sucesso (${action === "purgar" ? "purgados" : "marcados como eliminados"}).`,
+            message: `${cleaned} acórdão(s) fantasma em [${states.join(", ")}] foram limpos com sucesso (${action === "purgar" ? "purgados" : "marcados como eliminados"}).`,
             details
         });
     } catch (err: any) {
         console.error("Error in /api/gestao/limpar-rascunhos:", err);
-        return res.status(500).json({ ok: false, message: `Erro ao limpar rascunhos: ${err?.message || err}` });
+        return res.status(500).json({ ok: false, message: `Erro ao limpar acórdãos fantasma: ${err?.message || err}` });
     }
 });
