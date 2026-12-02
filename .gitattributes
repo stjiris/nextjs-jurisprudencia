@@ -1,0 +1,4 @@
+# Shell scripts run inside Linux containers: always keep LF endings,
+# even on Windows checkouts with core.autocrlf=true (CRLF breaks the shebang).
+*.sh text eol=lf
+compose/clitools/Dockerfile* text eol=lf

@@ -7,9 +7,27 @@ const PORT = parseInt(process.env.TRIGGER_PORT || "4000", 10);
 const ETL_DIR = "/home/clitools/jurisprudencia-privada-etl";
 const TRIGGER_FILE = path.join(ETL_DIR, "results", ".trigger_sharepoint_sync");
 
+const TAIL_LIMIT = 2000;
+
 let isRunning = false;
 let lastRun = null;
 let waitCallbacks = [];
+
+// Keep only the last TAIL_LIMIT chars so long syncs don't grow memory unbounded.
+function appendTail(buf, text) {
+    const next = buf + text;
+    return next.length > TAIL_LIMIT ? next.slice(-TAIL_LIMIT) : next;
+}
+
+// A crash here would leave port 4000 dead; log it and exit so the
+// entrypoint supervisor relaunches a clean process.
+process.on("uncaughtException", (err) => {
+    console.error(`[trigger-server] uncaughtException: ${err?.stack || err}`);
+    process.exit(1);
+});
+process.on("unhandledRejection", (err) => {
+    console.error(`[trigger-server] unhandledRejection: ${err?.stack || err}`);
+});
 
 function runSync(onStarted) {
     if (isRunning) {
@@ -21,39 +39,65 @@ function runSync(onStarted) {
     const startTime = new Date();
     console.log(`[trigger-server] Iniciar sincronização do SharePoint em ${startTime.toISOString()}`);
 
-    const proc = spawn("/usr/local/bin/node", ["dist/sharepoint/index.js"], {
-        cwd: ETL_DIR,
-        env: process.env,
-    });
-
     let stdout = "";
     let stderr = "";
+    let finished = false;
 
-    proc.stdout.on("data", (d) => {
-        const text = d.toString();
-        stdout += text;
-        process.stdout.write(text);
-    });
-
-    proc.stderr.on("data", (d) => {
-        const text = d.toString();
-        stderr += text;
-        process.stderr.write(text);
-    });
-
-    proc.on("close", (code) => {
+    // Idempotent: 'error' and 'close' can both fire for the same child.
+    function finish(code) {
+        if (finished) return;
+        finished = true;
         isRunning = false;
         const endTime = new Date();
         lastRun = {
             code,
             startTime,
             endTime,
-            stdoutTail: stdout.slice(-2000),
-            stderrTail: stderr.slice(-2000),
+            stdoutTail: stdout,
+            stderrTail: stderr,
         };
         console.log(`[trigger-server] Sincronização do SharePoint terminada com código ${code} em ${endTime.toISOString()}`);
         const cbs = waitCallbacks.splice(0, waitCallbacks.length);
         for (const cb of cbs) cb(lastRun);
+    }
+
+    let proc;
+    try {
+        proc = spawn("/usr/local/bin/node", ["dist/sharepoint/index.js"], {
+            cwd: ETL_DIR,
+            env: process.env,
+        });
+    } catch (err) {
+        stderr = appendTail(stderr, `spawn falhou: ${err?.message || err}`);
+        console.error(`[trigger-server] spawn falhou: ${err?.stack || err}`);
+        // lastRun now holds code -1 + the error, so /sync?wait=true answers 500 with details.
+        finish(-1);
+        return;
+    }
+
+    proc.stdout.on("data", (d) => {
+        const text = d.toString();
+        stdout = appendTail(stdout, text);
+        process.stdout.write(text);
+    });
+
+    proc.stderr.on("data", (d) => {
+        const text = d.toString();
+        stderr = appendTail(stderr, text);
+        process.stderr.write(text);
+    });
+
+    proc.on("error", (err) => {
+        stderr = appendTail(stderr, `\nErro no processo ETL: ${err?.message || err}`);
+        console.error(`[trigger-server] Erro no processo ETL: ${err?.stack || err}`);
+        finish(-1);
+    });
+
+    proc.on("close", (code, signal) => {
+        if (code === null && signal) {
+            stderr = appendTail(stderr, `\nProcesso ETL terminado por sinal ${signal}`);
+        }
+        finish(code ?? -1);
     });
 
     if (onStarted) {
@@ -143,6 +187,12 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(404, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: false, message: "Not found" }));
     }
+});
+
+server.on("error", (err) => {
+    // e.g. EADDRINUSE after a fast relaunch: exit so the supervisor retries in 5s.
+    console.error(`[trigger-server] Erro no servidor HTTP: ${err?.stack || err}`);
+    process.exit(1);
 });
 
 server.listen(PORT, "0.0.0.0", () => {

@@ -200,6 +200,7 @@ services:
             RSS_MAX_FEED_SIZE: 200
         volumes:
             - rss_data:/rss
+        restart: unless-stopped
         profiles:
             - externo
         networks:
@@ -227,6 +228,14 @@ services:
             - etl_results:/home/clitools/jurisprudencia-privada-etl/results
             - rss_data:/rss
             - acordaos_images:${IMAGES_PATH:-/images}:rw
+        restart: unless-stopped
+        healthcheck:
+            # trigger-server (porta 4000) tem de responder; se morrer o container fica unhealthy
+            test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 20s
         profiles:
             - interno
         networks:
@@ -259,6 +268,13 @@ services:
             - ../backup-jurisprudencia:/home/clitools/backup-jurisprudencia:rw
             - rss_data:/rss
             - acordaos_images:${IMAGES_PATH:-/images}:rw
+        restart: unless-stopped
+        healthcheck:
+            test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            interval: 30s
+            timeout: 10s
+            retries: 3
+            start_period: 20s
         profiles:
             - dev
         networks:
