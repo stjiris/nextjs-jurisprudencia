@@ -201,6 +201,9 @@ services:
         volumes:
             - rss_data:/rss
         restart: unless-stopped
+        depends_on:
+            elasticsearch:
+                condition: service_healthy
         profiles:
             - externo
         networks:
@@ -229,6 +232,9 @@ services:
             - rss_data:/rss
             - acordaos_images:${IMAGES_PATH:-/images}:rw
         restart: unless-stopped
+        depends_on:
+            elasticsearch:
+                condition: service_healthy
         healthcheck:
             # trigger-server (porta 4000) tem de responder; se morrer o container fica unhealthy
             test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -269,6 +275,9 @@ services:
             - rss_data:/rss
             - acordaos_images:${IMAGES_PATH:-/images}:rw
         restart: unless-stopped
+        depends_on:
+            elasticsearch:
+                condition: service_healthy
         healthcheck:
             test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/status').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
             interval: 30s

@@ -28,17 +28,19 @@ RUN git clone https://github.com/stjiris/version-converter && cd version-convert
 # sharepoint ETL — built once at image build time, executed by cron
 RUN git clone https://github.com/stjiris/jurisprudencia-privada-etl && cd jurisprudencia-privada-etl && npm install && npm run build
 # Every 10 minutes on weekdays, 9-18
-RUN (crontab -l; echo "*/10 9-18 * * 1-5 cd /home/clitools/jurisprudencia-privada-etl && /usr/local/bin/node dist/sharepoint/index.js >> ../jurisprudencia-sharepoint-etl.stdout.log 2>> ../jurisprudencia-sharepoint-etl.stderr.log") | crontab -
+# flock: a sync that takes longer than 10 min (or one started from the Juris
+# button via trigger-server, same lock file) is never run twice in parallel.
+RUN (crontab -l; echo "*/10 9-18 * * 1-5 cd /home/clitools/jurisprudencia-privada-etl && flock -n /tmp/sharepoint-etl.lock /usr/local/bin/node dist/sharepoint/index.js >> ../jurisprudencia-sharepoint-etl.stdout.log 2>> ../jurisprudencia-sharepoint-etl.stderr.log") | crontab -
 
 # backup
 RUN git clone https://github.com/stjiris/backup-jurisprudencia && cd backup-jurisprudencia && npm install
 # At 10:00 on Sunday
-RUN (crontab -l; echo "0 10 * * 0 cd /home/clitools/backup-jurisprudencia && /usr/local/bin/node cli backup jurisprudencia.13.0,users.0.0,keys-info.0.0 >> ../backup-jurisprudencia.full.stdout.log 2>> ../backup-jurisprudencia.full.stderr.log") | crontab -
+RUN (crontab -l; echo "0 10 * * 0 cd /home/clitools/backup-jurisprudencia && flock -n /tmp/backup.lock /usr/local/bin/node cli backup jurisprudencia.13.0,users.0.0,keys-info.0.0 >> ../backup-jurisprudencia.full.stdout.log 2>> ../backup-jurisprudencia.full.stderr.log") | crontab -
 
 # RSS feed
 RUN git clone https://github.com/stjiris/jurisprudencia-rss.git && cd jurisprudencia-rss && npm install && npm run build
 # At minute 45 past every 3rd hour from 9 through 18 on weekdays
-RUN (crontab -l; echo "45 9-18/3 * * 1-5 cd /home/clitools/jurisprudencia-rss && /usr/local/bin/node dist >> ../jurisprudencia-rss.stdout.log 2>> ../jurisprudencia-rss.stderr.log") | crontab -
+RUN (crontab -l; echo "45 9-18/3 * * 1-5 cd /home/clitools/jurisprudencia-rss && flock -n /tmp/rss.lock /usr/local/bin/node dist >> ../jurisprudencia-rss.stdout.log 2>> ../jurisprudencia-rss.stderr.log") | crontab -
 
 COPY entrypoint.sh .
 COPY trigger-server.mjs .

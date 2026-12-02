@@ -9,6 +9,12 @@ const TRIGGER_FILE = path.join(ETL_DIR, "results", ".trigger_sharepoint_sync");
 
 const TAIL_LIMIT = 2000;
 
+// Same lock file as the */10 cron job (Dockerfile_interno / Dockerfile_dev), so a
+// button-triggered sync and a cron sync never run the SharePoint ETL in parallel.
+const FLOCK_BIN = "/usr/bin/flock";
+const LOCK_FILE = "/tmp/sharepoint-etl.lock";
+const LOCK_BUSY_CODE = 75; // EX_TEMPFAIL: returned by flock when the lock is held
+
 let isRunning = false;
 let lastRun = null;
 let waitCallbacks = [];
@@ -63,7 +69,12 @@ function runSync(onStarted) {
 
     let proc;
     try {
-        proc = spawn("/usr/local/bin/node", ["dist/sharepoint/index.js"], {
+        const useFlock = fs.existsSync(FLOCK_BIN);
+        const cmd = useFlock ? FLOCK_BIN : "/usr/local/bin/node";
+        const args = useFlock
+            ? ["-n", "-E", String(LOCK_BUSY_CODE), LOCK_FILE, "/usr/local/bin/node", "dist/sharepoint/index.js"]
+            : ["dist/sharepoint/index.js"];
+        proc = spawn(cmd, args, {
             cwd: ETL_DIR,
             env: process.env,
         });
@@ -160,6 +171,16 @@ const server = http.createServer(async (req, res) => {
                 return;
             }
             const exitCode = runInfo?.code ?? 0;
+            if (exitCode === LOCK_BUSY_CODE) {
+                res.writeHead(409, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({
+                    ok: false,
+                    running: true,
+                    code: exitCode,
+                    message: "Já existe uma sincronização do SharePoint em curso (agendada pelo cron). Tente novamente dentro de alguns minutos.",
+                }));
+                return;
+            }
             res.writeHead(exitCode === 0 ? 200 : 500, { "Content-Type": "application/json" });
             res.end(JSON.stringify({
                 ok: exitCode === 0,
