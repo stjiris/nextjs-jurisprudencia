@@ -38,13 +38,14 @@ function parsePtDate(dateStr?: string): number {
     return isNaN(t) ? 0 : t;
 }
 
-type SortColumn = "processo" | "data" | "relator" | "meio" | "decisao" | "descritores" | "estado";
+type SortColumn = "processo" | "data" | "seccao" | "relator" | "meio" | "decisao" | "descritores" | "estado";
 type SortDirection = "asc" | "desc";
 
 type RowData = {
     hit: SearchHandlerResponseItem;
     numeroProcesso: string;
     data: string;
+    seccao: string;
     relator: string;
     meioProcessual: string;
     decisao: string;
@@ -65,6 +66,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
     const [filters, setFilters] = useState<Record<string, string>>({
         processo: "",
         data: "",
+        seccao: "",
         relator: "",
         meio: "",
         decisao: "",
@@ -76,6 +78,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
         return results.map(hit => {
             const numeroProcesso = hit._source?.["Número de Processo"] || "";
             const data = hit._source?.Data || "";
+            const seccao = showOrOriginal(hit, "Secção").join(" / ");
             const relator = showOrOriginal(hit, "Relator Nome Profissional").join(" / ");
             const meioProcessual = hit._source?.["Meio Processual"]?.Show?.join(" / ") || "";
             const decisao = showOrOriginal(hit, "Decisão").join(" / ");
@@ -91,6 +94,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
                 hit,
                 numeroProcesso,
                 data,
+                seccao,
                 relator,
                 meioProcessual,
                 decisao,
@@ -124,6 +128,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
         setFilters({
             processo: "",
             data: "",
+            seccao: "",
             relator: "",
             meio: "",
             decisao: "",
@@ -139,6 +144,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
         return rows.filter(r => {
             if (filters.processo && !r.numeroProcesso.toLowerCase().includes(filters.processo.toLowerCase())) return false;
             if (filters.data && !r.data.toLowerCase().includes(filters.data.toLowerCase())) return false;
+            if (filters.seccao && !r.seccao.toLowerCase().includes(filters.seccao.toLowerCase())) return false;
             if (filters.relator && !r.relator.toLowerCase().includes(filters.relator.toLowerCase())) return false;
             if (filters.meio && !r.meioProcessual.toLowerCase().includes(filters.meio.toLowerCase())) return false;
             if (filters.decisao && !r.decisao.toLowerCase().includes(filters.decisao.toLowerCase())) return false;
@@ -158,6 +164,8 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
                 res = parsePtDate(a.data) - parsePtDate(b.data);
             } else if (sortColumn === "processo") {
                 res = a.numeroProcesso.localeCompare(b.numeroProcesso, "pt", { numeric: true, sensitivity: "base" });
+            } else if (sortColumn === "seccao") {
+                res = a.seccao.localeCompare(b.seccao, "pt", { numeric: true, sensitivity: "base" });
             } else if (sortColumn === "relator") {
                 res = a.relator.localeCompare(b.relator, "pt", { sensitivity: "base" });
             } else if (sortColumn === "meio") {
@@ -174,7 +182,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
     }, [filteredRows, sortColumn, sortDirection]);
 
     const exportToCsv = () => {
-        const headers = ["#", "Processo", "Data", "Relator", "Meio Processual", "Decisão", "Descritores", "Estado", "ECLI"];
+        const headers = ["#", "Processo", "Data", "Secção", "Relator", "Meio Processual", "Decisão", "Descritores", "Estado", "ECLI"];
         const csvLines = [headers.join(";")];
         for (let i = 0; i < sortedRows.length; i++) {
             const r = sortedRows[i];
@@ -182,6 +190,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
                 i + 1,
                 `"${r.numeroProcesso.replace(/"/g, '""')}"`,
                 `"${r.data.replace(/"/g, '""')}"`,
+                `"${r.seccao.replace(/"/g, '""')}"`,
                 `"${r.relator.replace(/"/g, '""')}"`,
                 `"${r.meioProcessual.replace(/"/g, '""')}"`,
                 `"${r.decisao.replace(/"/g, '""')}"`,
@@ -283,12 +292,22 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
                             </th>
                             <th
                                 className="user-select-none py-2"
-                                style={{ cursor: "pointer", width: "10%" }}
+                                style={{ cursor: "pointer", width: "9%" }}
                                 onClick={() => handleSort("data")}
                                 title="Ordenar por Data"
                             >
                                 Data {renderSortIcon("data")}
                             </th>
+                            {keys?.["Secção"]?.active !== false && (
+                                <th
+                                    className="user-select-none py-2"
+                                    style={{ cursor: "pointer", width: "12%" }}
+                                    onClick={() => handleSort("seccao")}
+                                    title="Ordenar por Secção"
+                                >
+                                    Secção {renderSortIcon("seccao")}
+                                </th>
+                            )}
                             {keys?.["Relator Nome Profissional"]?.active !== false && (
                                 <th
                                     className="user-select-none py-2"
@@ -367,6 +386,18 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
                                         onChange={(e) => handleFilterChange("data", e.target.value)}
                                     />
                                 </th>
+                                {keys?.["Secção"]?.active !== false && (
+                                    <th className="p-1">
+                                        <input
+                                            type="text"
+                                            className="form-control form-control-sm py-0 px-1"
+                                            style={{ fontSize: "0.78rem", height: "24px" }}
+                                            placeholder="Filtrar secção..."
+                                            value={filters.seccao}
+                                            onChange={(e) => handleFilterChange("seccao", e.target.value)}
+                                        />
+                                    </th>
+                                )}
                                 {keys?.["Relator Nome Profissional"]?.active !== false && (
                                     <th className="p-1">
                                         <input
@@ -438,7 +469,7 @@ export default function JurisprudenciaTable({ results, searchId }: { results: Se
                     <tbody>
                         {sortedRows.length === 0 ? (
                             <tr>
-                                <td colSpan={8} className="text-center py-4 text-muted">
+                                <td colSpan={9} className="text-center py-4 text-muted">
                                     <i className="bi bi-funnel text-muted fs-4 d-block mb-1"></i>
                                     Nenhum acórdão corresponde aos filtros aplicados na tabela.
                                     {isFiltered && (
@@ -478,6 +509,7 @@ function TableRow({ row, keys, index }: { row: RowData; keys: any; index: number
                 </Link>
             </td>
             <td className="text-nowrap text-muted">{row.data}</td>
+            {keys?.["Secção"]?.active !== false && <td className="text-nowrap">{row.seccao}</td>}
             {keys?.["Relator Nome Profissional"]?.active !== false && <td>{row.relator}</td>}
             {keys?.["Meio Processual"]?.active !== false && <td>{row.meioProcessual}</td>}
             {keys?.Decisão?.active !== false && <td>{row.decisao}</td>}
