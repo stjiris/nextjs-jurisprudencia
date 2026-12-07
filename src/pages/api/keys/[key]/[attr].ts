@@ -18,6 +18,7 @@ export default LoggerApi(async function getExcelHandler(
 
     if( attr === "key" ) return res.status(400).json(null);
     
-    await updateKey(key, {[attr]: JSON.parse(req.body)} )
+    const parsedValue = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
+    await updateKey(key, {[attr]: parsedValue} )
     return res.json(await getKey(key))
 });

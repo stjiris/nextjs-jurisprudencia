@@ -34,6 +34,10 @@ export async function updateDoc(docId: string, previewDoc: PartialJurisprudencia
             doc[key] = value;
         else if (key === "manual" && typeof value === "boolean")
             (doc as any).manual = value;
+        else if (key === "hasImages" && typeof value === "boolean")
+            (doc as any).hasImages = value;
+        else if (key === "imageHashes" && Array.isArray(value))
+            (doc as any).imageHashes = value;
 
     }
 

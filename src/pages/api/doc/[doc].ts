@@ -5,6 +5,14 @@ import LoggerApi from "@/core/logger-api";
 import { sendSyncEditEmail } from "@/core/email-sync";
 import { logAuditEvent, getUsernameFromReq, getIpFromReq } from "@/core/audit-log";
 
+export const config = {
+    api: {
+        bodyParser: {
+            sizeLimit: "50mb",
+        },
+    },
+};
+
 export default LoggerApi(async function docApiHandler(
     req: NextApiRequest,
     res: NextApiResponse
@@ -25,7 +33,7 @@ export default LoggerApi(async function docApiHandler(
 
     if( req.method === "PUT" ){
         try{
-            const content = JSON.parse(req.body);
+            const content = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
             const current = await getDoc(id);
             if (current._source) {
                 try {

@@ -43,8 +43,19 @@ function buildAreaFallbackFilter(canonicalName: string): QueryDslQueryContainer 
 // we expand each ASCII letter into a [aA] class and escape Lucene regexp
 // metacharacters on everything else.
 function caseInsensitiveContains(prefix: string): string {
-    const expanded = Array.from(prefix).map(ch => {
-        if (/[a-zA-Z]/.test(ch)) return `[${ch.toLowerCase()}${ch.toUpperCase()}]`;
+    const accentClasses: Record<string, string> = {
+        a: "[aAáÁàÀâÂãÃ]",
+        e: "[eEéÉèÈêÊ]",
+        i: "[iIíÍìÌîÎ]",
+        o: "[oOóÓòÒôÔõÕ]",
+        u: "[uUúÚùÙûÛ]",
+        c: "[cCçÇ]",
+    };
+    const folded = asciiFold(prefix);
+    const expanded = Array.from(folded).map(ch => {
+        const low = ch.toLowerCase();
+        if (accentClasses[low]) return accentClasses[low];
+        if (/[a-zA-Z]/.test(ch)) return `[${low}${ch.toUpperCase()}]`;
         if (/[.?+*|{}[\]()"\\#@&<>~]/.test(ch)) return `\\${ch}`;
         return ch;
     }).join("");
@@ -70,10 +81,11 @@ export default LoggerApi(async function datalistHandler(
     }
     const prefix = Array.isArray(req.query.prefix) ? req.query.prefix[0] : req.query.prefix;
     const isSeccao = aggKey === "Secção";
+    const isRelator = aggKey === "Relator Nome Profissional";
     let finalAgg: AggregationsAggregationContainer = {
         terms: {
             field: agg.terms?.field?.replace("keyword", "raw"),
-            size: isSeccao ? 500 : (prefix ? 20 : 50),
+            size: (isSeccao || isRelator) ? 500 : (prefix ? 50 : 100),
             order: {
                 _key: "asc"
             },

@@ -7,6 +7,14 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 
+export const config = {
+    api: {
+        bodyParser: {
+            sizeLimit: "50mb",
+        },
+    },
+};
+
 export default LoggerApi(async function receberHandler(req: NextApiRequest, res: NextApiResponse) {
     if (req.method !== "POST") {
         return res.status(405).json({ ok: false, message: "Method not allowed" });
@@ -18,6 +26,7 @@ export default LoggerApi(async function receberHandler(req: NextApiRequest, res:
         return res.status(401).json({ ok: false, message: "Unauthorized: segredo do serviço inválido ou em falta (x-service-secret)" });
     }
 
+    const body = typeof req.body === "string" ? JSON.parse(req.body) : (req.body || {});
     const {
         jurisId,
         anonimizedTexto,
@@ -26,7 +35,7 @@ export default LoggerApi(async function receberHandler(req: NextApiRequest, res:
         originalSumario,
         entities,
         images, // optional: Array<{ filename: string; data?: string; base64?: string }>
-    } = req.body;
+    } = body;
 
     if (!jurisId) {
         return res.status(400).json({ ok: false, message: "Parâmetro em falta: jurisId" });
