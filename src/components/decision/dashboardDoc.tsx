@@ -391,19 +391,25 @@ function GenericTokenSelection({ accessKey, doc, editorSuggestions, editorRestri
         const options = CanonicalValues[controlledKey].map(v => ({ value: v, label: v }));
         return (
             <InputRow accessKey={accessKey} toSave={toSave}>
-                <Createable
-                    placeholder="Selecione..."
-                    defaultValue={defaultValue}
-                    loadingMessage={() => "A carregar..."}
-                    formatCreateLabel={(lbl) => `Novo ${accessKey.name}: "${lbl}"`}
-                    className="w-75"
-                    isMulti
-                    options={options}
-                    onChange={(evt) => update(evt.map(v => v.value).join("\n"))}
-                    createOptionPosition="first"
-                    isValidNewOption={() => !blockNewValues}
-                    filterOption={createFilter({ matchFrom: "start", ignoreCase: true, ignoreAccents: true })}
-                />
+                <div className="w-75">
+                    <Createable
+                        placeholder={blockNewValues ? "Pesquisar e selecionar..." : "Pesquisar ou escrever novo (Enter para criar)..."}
+                        defaultValue={defaultValue}
+                        loadingMessage={() => "A carregar..."}
+                        formatCreateLabel={(lbl) => `+ Adicionar novo ${accessKey.name}: "${lbl}"`}
+                        isMulti
+                        options={options}
+                        onChange={(evt) => update(evt.map(v => v.value).join("\n"))}
+                        createOptionPosition="first"
+                        isValidNewOption={(inputValue) => !blockNewValues && inputValue.trim().length > 0}
+                        filterOption={createFilter({ matchFrom: "any", ignoreCase: true, ignoreAccents: true })}
+                    />
+                    {accessKey.key === "Relator Nome Profissional" && !blockNewValues && (
+                        <small className="text-muted d-block mt-1">
+                            Se o Conselheiro ainda não constar da lista, escreva o nome e prima Enter para o adicionar.
+                        </small>
+                    )}
+                </div>
             </InputRow>
         );
     }

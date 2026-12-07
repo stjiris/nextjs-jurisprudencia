@@ -111,6 +111,11 @@ async function findExistingMatch(
             if (webUrl && src["URL"] === webUrl) return { action: "skip" };
             if (folderDate && src["Data"] && src["Data"] !== folderDate) continue;
 
+            // Never re-import or regress documents already anonymized/published
+            if (src["STATE"] === "público" || src["STATE"] === "preparação") {
+                return { action: "skip" };
+            }
+
             const hasSumario = Boolean(src["Sumário Não Anonimizado"]?.trim());
             const hasTexto = Boolean(src["Texto Não Anonimizado"]?.trim());
             if (isSumario && hasSumario) return { action: "skip" };
@@ -177,10 +182,12 @@ async function ingestMissingSharepointFiles(delta: SharepointDeltaResult, maxBat
             if (file.webUrl) doc["URL"] = file.webUrl;
 
             if (match.action === "merge") {
-                const mergeFields: PartialJurisprudenciaDocument = { STATE: "importação" };
+                const mergeFields: PartialJurisprudenciaDocument = {};
                 if (doc["Texto Não Anonimizado"]) mergeFields["Texto Não Anonimizado"] = doc["Texto Não Anonimizado"];
                 if (doc["Sumário Não Anonimizado"]) mergeFields["Sumário Não Anonimizado"] = doc["Sumário Não Anonimizado"];
-                await updateDoc(match.id, mergeFields);
+                if (Object.keys(mergeFields).length > 0) {
+                    await updateDoc(match.id, mergeFields);
+                }
             } else {
                 await createDoc(doc);
             }
@@ -339,7 +346,7 @@ export async function checkSharepointDelta(): Promise<SharepointDeltaResult> {
             let driveFileCount = 0;
             let pageCount = 0;
 
-            while (nextUrl && pageCount < 50) {
+            while (nextUrl && pageCount < 200) {
                 pageCount++;
                 const deltaResp: globalThis.Response = await fetch(nextUrl, {
                     headers: { Authorization: `Bearer ${token}` },
@@ -406,9 +413,9 @@ export async function syncSharepoint({ username }: { username: string }): Promis
             ? Math.max(0, afterImportacao - beforeImportacao)
             : 0;
 
-    // Direct fallback ingestion if clitools didn't bring missing SharePoint files into 'importação'
-    // (e.g. clitools offline, stale delta cursor, or folders/drives not handled by legacy ETL)
-    if (!clitoolsTrigger.running && deltaStatus.ok && (deltaStatus.files?.length || 0) > 0 && importedCount === 0) {
+    // Direct fallback ingestion to catch any SharePoint files not imported by clitools
+    // (e.g. clitools offline, stale delta cursor, or folders/sections like Formação not handled by legacy ETL)
+    if (!clitoolsTrigger.running && deltaStatus.ok && (deltaStatus.files?.length || 0) > 0) {
         const directImported = await ingestMissingSharepointFiles(deltaStatus);
         if (directImported > 0) {
             importedCount += directImported;
