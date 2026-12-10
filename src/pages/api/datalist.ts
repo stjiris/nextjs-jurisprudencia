@@ -82,10 +82,11 @@ export default LoggerApi(async function datalistHandler(
     const prefix = Array.isArray(req.query.prefix) ? req.query.prefix[0] : req.query.prefix;
     const isSeccao = aggKey === "Secção";
     const isRelator = aggKey === "Relator Nome Profissional";
+    const isDecisao = aggKey === "Decisão";
     let finalAgg: AggregationsAggregationContainer = {
         terms: {
             field: agg.terms?.field?.replace("keyword", "raw"),
-            size: (isSeccao || isRelator) ? 500 : (prefix ? 50 : 100),
+            size: (isSeccao || isRelator || isDecisao) ? 500 : (prefix ? 50 : 100),
             order: {
                 _key: "asc"
             },

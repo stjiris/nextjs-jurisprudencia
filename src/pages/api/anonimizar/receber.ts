@@ -40,8 +40,8 @@ export default LoggerApi(async function receberHandler(req: NextApiRequest, res:
     if (!jurisId) {
         return res.status(400).json({ ok: false, message: "Parâmetro em falta: jurisId" });
     }
-    if (!anonimizedTexto) {
-        return res.status(400).json({ ok: false, message: "Parâmetro em falta: anonimizedTexto" });
+    if (!anonimizedTexto && !anonimizedSumario) {
+        return res.status(400).json({ ok: false, message: "Parâmetro em falta: anonimizedTexto ou anonimizedSumario" });
     }
 
     try {
@@ -141,9 +141,11 @@ export default LoggerApi(async function receberHandler(req: NextApiRequest, res:
         }
 
         const update: Record<string, any> = {
-            Texto: anonimizedTexto,
             STATE: "preparação",
         };
+        if (anonimizedTexto) {
+            update.Texto = anonimizedTexto;
+        }
 
         if (foundImageHashes.length > 0) {
             update.hasImages = true;

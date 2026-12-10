@@ -307,6 +307,20 @@ function GenericTokenSelection({ accessKey, doc, editorSuggestions, editorRestri
 
     const controlledKey = isControlledField(accessKey.key) ? accessKey.key : null;
     const [selectedValues, setSelectedValues] = useState(defaultValue);
+    const [dynamicControlledOptions, setDynamicControlledOptions] = useState<string[]>([]);
+
+    useEffect(() => {
+        if (!controlledKey) return;
+        let cancelled = false;
+        fetch(`${router.basePath}/api/datalist?agg=${encodeURIComponent(controlledKey)}`)
+            .then(r => (r.ok ? r.json() : []))
+            .then((data: DatalistObj[]) => {
+                if (cancelled || !Array.isArray(data)) return;
+                setDynamicControlledOptions(data.map(d => d.key).filter(Boolean));
+            })
+            .catch(() => { });
+        return () => { cancelled = true; };
+    }, [controlledKey, router.basePath]);
 
     const update = useCallback((newValue: string) => {
         if (newValue === initialValue) {
@@ -320,7 +334,8 @@ function GenericTokenSelection({ accessKey, doc, editorSuggestions, editorRestri
         }
     }, [initialValue, accessKey.key, fieldValue, setUpdateObject]);
 
-    const blockNewValues = controlledKey ? !canBypassCanonical : editorRestricted;
+    const allowCustomControlled = accessKey.key === "Decisão";
+    const blockNewValues = controlledKey ? (!canBypassCanonical && !allowCustomControlled) : editorRestricted;
 
     const loadOptions = useCallback(async (inputValue: string) => {
         const params = new URLSearchParams({ agg: accessKey.key });
@@ -388,7 +403,15 @@ function GenericTokenSelection({ accessKey, doc, editorSuggestions, editorRestri
     }, [blockNewValues, loadOptions, update]);
 
     if (controlledKey) {
-        const options = CanonicalValues[controlledKey].map(v => ({ value: v, label: v }));
+        const seen = new Set<string>();
+        const options: { value: string; label: string }[] = [];
+        for (const v of [...CanonicalValues[controlledKey], ...dynamicControlledOptions]) {
+            const norm = v.trim().toLowerCase();
+            if (norm && !seen.has(norm)) {
+                seen.add(norm);
+                options.push({ value: v, label: v });
+            }
+        }
         return (
             <InputRow accessKey={accessKey} toSave={toSave}>
                 <div className="w-75">
@@ -399,7 +422,13 @@ function GenericTokenSelection({ accessKey, doc, editorSuggestions, editorRestri
                         formatCreateLabel={(lbl) => `+ Adicionar novo ${accessKey.name}: "${lbl}"`}
                         isMulti
                         options={options}
-                        onChange={(evt) => update(evt.map(v => v.value).join("\n"))}
+                        onChange={(evt) => {
+                            const newlyAdded = evt.map(v => v.value).filter(v => !seen.has(v.trim().toLowerCase()));
+                            if (newlyAdded.length > 0) {
+                                setDynamicControlledOptions(prev => [...prev, ...newlyAdded]);
+                            }
+                            update(evt.map(v => v.value).join("\n"));
+                        }}
                         createOptionPosition="first"
                         isValidNewOption={(inputValue) => !blockNewValues && inputValue.trim().length > 0}
                         filterOption={createFilter({ matchFrom: "any", ignoreCase: true, ignoreAccents: true })}
@@ -407,6 +436,11 @@ function GenericTokenSelection({ accessKey, doc, editorSuggestions, editorRestri
                     {accessKey.key === "Relator Nome Profissional" && !blockNewValues && (
                         <small className="text-muted d-block mt-1">
                             Se o Conselheiro ainda não constar da lista, escreva o nome e prima Enter para o adicionar.
+                        </small>
+                    )}
+                    {accessKey.key === "Decisão" && !blockNewValues && (
+                        <small className="text-muted d-block mt-1">
+                            Se a decisão ainda não constar da lista, escreva-a e prima Enter para a adicionar.
                         </small>
                     )}
                 </div>
